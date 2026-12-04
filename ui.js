@@ -315,43 +315,70 @@ class MixerButton extends PanelMenu.Button {
         this.menu.addMenuItem(settings);
         this._presetSettings = settings;
 
-        // One submenu with flat choices: nested submenus close their parent.
+        // Keep four controls visible and show only one flat choice list at a time.
+        // A button toggles its list without activating (and closing) the popup.
+        const groups = [];
+        const showGroup = selected => {
+            for (const group of groups) {
+                const open = group === selected;
+                group.button.label = `${open ? '▾' : '▸'} ${group.title}`;
+                for (const item of group.items)
+                    item.visible = open;
+            }
+        };
+        const addChoiceGroup = (slot, title, selected, choices, isFallback, enabled = true) => {
+            const row = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
+            const button = new St.Button({
+                label: `▸ ${title}`, accessible_name: title, can_focus: enabled,
+                reactive: enabled, track_hover: enabled, style_class: 'button',
+            });
+            row.add_child(button);
+            settings.menu.addMenuItem(row);
+            const group = {button, title, items: []};
+            groups.push(group);
+            if (!enabled)
+                return;
+            button.connect('clicked', () => {
+                const open = group.items[0]?.visible;
+                showGroup(open ? null : group);
+            });
+            const addItem = (label, options) => {
+                const item = new PopupMenu.PopupMenuItem(label, options);
+                item.label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+                item.label.add_style_class_name('app-volume-output-label');
+                settings.menu.addMenuItem(item);
+                item.hide();
+                group.items.push(item);
+                return item;
+            };
+            for (const output of choices) {
+                const item = addItem(output.label);
+                item.setOrnament(output.name === selected
+                    ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
+                item.connect('activate', () =>
+                    this._onSelectOutputPreset(slot, output.name, isFallback));
+            }
+            if (!choices.length)
+                addItem('No eligible outputs connected', {reactive: false, can_focus: false});
+            if (selected) {
+                const clear = addItem(isFallback ? 'Clear fallback' : 'Clear preset');
+                clear.connect('activate', () => this._onSelectOutputPreset(slot, '', isFallback));
+            }
+        };
         for (const slot of [0, 1]) {
             const preset = presets[slot];
-            const addChoiceGroup = (title, selected, choices, isFallback) => {
-                const addItem = (label, options) => {
-                    const item = new PopupMenu.PopupMenuItem(label, options);
-                    item.label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-                    item.label.add_style_class_name('app-volume-output-label');
-                    settings.menu.addMenuItem(item);
-                    return item;
-                };
-                addItem(title, {reactive: false, can_focus: false});
-                for (const output of choices) {
-                    const item = addItem(output.label);
-                    item.setOrnament(output.name === selected
-                        ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
-                    item.connect('activate', () =>
-                        this._onSelectOutputPreset(slot, output.name, isFallback));
-                }
-                if (!choices.length)
-                    addItem('No eligible outputs connected', {reactive: false, can_focus: false});
-                if (selected) {
-                    const clear = addItem(isFallback ? 'Clear fallback' : 'Clear preset');
-                    clear.connect('activate', () => this._onSelectOutputPreset(slot, '', isFallback));
-                }
-            };
+            const position = slot + 1;
             const status = preset.name && !preset.preferredAvailable ? ' (disconnected)' : '';
-            addChoiceGroup(`Preset ${slot + 1}: ${preset.label}${status}`, preset.name, outputs, false);
-            if (preset.name) {
-                const fallbackStatus = preset.usingFallback ? ' (in use for switching)'
-                    : preset.fallbackName && !preset.fallbackAvailable ? ' (disconnected)' : '';
-                const choices = outputs.filter(output => !presets.some(entry => entry.name === output.name));
-                addChoiceGroup(`Fallback for preset ${slot + 1}: ${preset.fallbackLabel}${fallbackStatus}`,
-                    preset.fallbackName, choices, true);
-            }
-            if (slot === 0)
-                settings.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+            addChoiceGroup(slot, `Preset ${position}: ${preset.label}${status}`, preset.name, outputs, false);
+            const fallbackLabel = preset.name ? preset.fallbackLabel : 'Set preset first';
+            const choices = outputs.filter(output => !presets.some(entry => entry.name === output.name));
+            addChoiceGroup(slot, `Fallback ${position}: ${fallbackLabel}`,
+                preset.fallbackName, choices, true, Boolean(preset.name));
+        }
+        if (!configured) {
+            const missing = presets.findIndex(preset => !preset.name);
+            if (missing >= 0)
+                showGroup(groups[missing * 2]);
         }
 
         if (!configured || (wasOpen && !justConfigured))
