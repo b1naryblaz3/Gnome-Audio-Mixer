@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 - Unreleased
+
+- When one saved output is disconnected, the switcher can temporarily use another connected device, such as Bluetooth earbuds. The original preset returns when its device reconnects.
+- Connecting a fallback changes the available switch target without asking the mixer to reroute audio.
+
 ## 1.1.0 - 2026-10-10
 
 - Moved preset setup into one collapsed Output switcher settings section below the volume controls.

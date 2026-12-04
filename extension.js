@@ -15,7 +15,7 @@ export default class AppVolumePanelExtension extends Extension {
                 try {
                     if (!this._model.switchOutput())
                         Main.notify('App Volume Mixer',
-                            'Choose two connected outputs under Output switcher settings.');
+                            'No switch target is available. Connect another output, or choose one in Sound settings to use it temporarily.');
                 } catch (error) {
                     console.warn(`App Volume Panel Mixer: output switch failed: ${error}`);
                     Main.notify('App Volume Mixer', 'Could not switch audio output.');

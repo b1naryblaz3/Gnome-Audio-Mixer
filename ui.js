@@ -318,7 +318,9 @@ class MixerButton extends PanelMenu.Button {
         // One submenu with flat choices: nested submenus close their parent.
         for (const slot of [0, 1]) {
             const preset = presets[slot];
-            const status = preset.active ? ' (active)'
+            const status = preset.temporary
+                ? ` → ${preset.targetLabel} (temporary${preset.active ? ', active' : ''})`
+                : preset.active ? ' (active)'
                 : preset.name && !preset.available ? ' (disconnected)' : '';
             const heading = new PopupMenu.PopupMenuItem(
                 `Preset ${slot + 1}: ${preset.label}${status}`,
@@ -363,7 +365,7 @@ class MixerButton extends PanelMenu.Button {
         this._presetLabel.text = activeSlot < 0 ? '–' : String(activeSlot + 1);
         this.accessible_name = activeSlot < 0
             ? 'App Volume Mixer. Right-click to switch output presets.'
-            : `App Volume Mixer. Output ${activeSlot + 1}: ${quickOutputs.presets[activeSlot].label}. Right-click to switch output.`;
+            : `App Volume Mixer. Output ${activeSlot + 1}: ${quickOutputs.presets[activeSlot].targetLabel}. Right-click to switch output.`;
 
         const addRow = params => this.menu.addMenuItem(new VolumeRow({
             control: this._control,

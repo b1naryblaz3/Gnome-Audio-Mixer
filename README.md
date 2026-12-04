@@ -48,9 +48,9 @@ The **1 / 2** indicator beside the panel icon shows the active output preset. A 
 
 Once both presets are selected, setup collapses so the volume controls take priority. There is no separate “Switch output” row in v1.1.0. You can expand settings whenever you need to change or clear a preset.
 
-Presets survive logout and reboot. Disconnected devices retain their selection and become usable again when they reconnect with the same sink name. Right-click shows a notification if the switch target is unavailable. Selecting a device already assigned to the other preset clears its previous assignment.
+Presets survive logout and reboot. If one preset disconnects, the mixer can temporarily fill that slot with another output. It uses a different output already active in GNOME, remembers that choice while switching, or picks a sole Bluetooth alternative or sole remaining output. When several alternatives are available and there is no clear choice, select the intended device once in GNOME Sound settings. The saved preset takes back its slot when its device reconnects. The mixer only switches audio on right-click. Selecting a device already assigned to the other preset clears its previous assignment.
 
-If neither preset is active, switching selects preset 1 first. Presets select output devices (sinks), rather than microphone inputs or separate ports on the same sound card. Applications with explicitly pinned audio routing may retain their own routing.
+If neither preset is active, switching selects the first available preset. Presets select output devices (sinks), rather than microphone inputs or separate ports on the same sound card. Applications with explicitly pinned audio routing may retain their own routing.
 
 ## Features
 

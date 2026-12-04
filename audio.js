@@ -227,6 +227,7 @@ export class MixerModel {
         this._pactl = GLib.find_program_in_path('pactl');
         this._pactlWarningShown = false;
         this._onChanged = null;
+        this._outputFallback = null;
     }
 
     start(onChanged) {
@@ -265,10 +266,12 @@ export class MixerModel {
     }
 
     _quickOutputs(outputs) {
-        return quickOutputState(outputs,
+        const state = quickOutputState(outputs,
             this._settings.get_strv('quick-output-names'),
             this._settings.get_strv('quick-output-labels'),
-            text(this.control.get_default_sink()?.get_name()));
+            text(this.control.get_default_sink()?.get_name()), this._outputFallback);
+        this._outputFallback = state.fallback;
+        return state;
     }
 
     selectOutputPreset(slot, name) {
@@ -299,7 +302,7 @@ export class MixerModel {
         if (!state.canSwitch)
             return false;
         const target = outputs.find(output =>
-            output.name === state.presets[state.targetSlot].name);
+            output.name === state.presets[state.targetSlot].targetName);
         const device = this.control.lookup_device_from_stream(target.stream);
         if (!device)
             return false;
