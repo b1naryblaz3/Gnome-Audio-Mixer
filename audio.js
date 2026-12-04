@@ -227,7 +227,6 @@ export class MixerModel {
         this._pactl = GLib.find_program_in_path('pactl');
         this._pactlWarningShown = false;
         this._onChanged = null;
-        this._outputFallback = null;
     }
 
     start(onChanged) {
@@ -246,6 +245,8 @@ export class MixerModel {
         this._settings.connectObject(
             'changed::quick-output-names', () => this._render(),
             'changed::quick-output-labels', () => this._render(),
+            'changed::quick-fallback-names', () => this._render(),
+            'changed::quick-fallback-labels', () => this._render(),
             this);
         this._soundSettings.connectObject(
             `changed::${ALLOW_AMPLIFIED_KEY}`, () => this._render(), this);
@@ -266,33 +267,51 @@ export class MixerModel {
     }
 
     _quickOutputs(outputs) {
-        const state = quickOutputState(outputs,
+        return quickOutputState(outputs,
             this._settings.get_strv('quick-output-names'),
             this._settings.get_strv('quick-output-labels'),
-            text(this.control.get_default_sink()?.get_name()), this._outputFallback);
-        this._outputFallback = state.fallback;
-        return state;
+            text(this.control.get_default_sink()?.get_name()),
+            this._settings.get_strv('quick-fallback-names'),
+            this._settings.get_strv('quick-fallback-labels'));
     }
 
-    selectOutputPreset(slot, name) {
+    selectOutputPreset(slot, name, isFallback = false) {
         if (slot !== 0 && slot !== 1)
             return;
         const output = this._outputs().find(candidate => candidate.name === name);
         if (name && !output)
             return;
-        const savedNames = this._settings.get_strv('quick-output-names');
-        const savedLabels = this._settings.get_strv('quick-output-labels');
-        const names = [0, 1].map(index => savedNames[index] ?? '');
-        const labels = [0, 1].map(index => savedLabels[index] ?? '');
-        names[slot] = name;
-        labels[slot] = output?.label ?? '';
-        // A device cannot occupy both slots. Selecting it moves it here.
-        if (name && names[1 - slot] === name) {
-            names[1 - slot] = '';
-            labels[1 - slot] = '';
+        const keys = ['quick-output', 'quick-fallback'];
+        const readSlots = key => {
+            const saved = this._settings.get_strv(key);
+            return [saved[0] ?? '', saved[1] ?? ''];
+        };
+        const names = keys.map(key => readSlots(key + '-names'));
+        const labels = keys.map(key => readSlots(key + '-labels'));
+        const group = isFallback ? 1 : 0;
+        if (isFallback && name && (!names[0][slot] || names[0].includes(name)))
+            return;
+
+        for (const row of [0, 1]) {
+            for (const index of [0, 1]) {
+                if (name && names[row][index] === name) {
+                    names[row][index] = '';
+                    labels[row][index] = '';
+                }
+            }
         }
-        this._settings.set_strv('quick-output-labels', labels);
-        this._settings.set_strv('quick-output-names', names);
+        names[group][slot] = name;
+        labels[group][slot] = output?.label ?? '';
+        for (const index of [0, 1]) {
+            if (!names[0][index]) {
+                names[1][index] = '';
+                labels[1][index] = '';
+            }
+        }
+        keys.forEach((key, row) => {
+            this._settings.set_strv(key + '-labels', labels[row]);
+            this._settings.set_strv(key + '-names', names[row]);
+        });
     }
 
     switchOutput() {

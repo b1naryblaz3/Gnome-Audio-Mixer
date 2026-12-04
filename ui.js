@@ -318,35 +318,38 @@ class MixerButton extends PanelMenu.Button {
         // One submenu with flat choices: nested submenus close their parent.
         for (const slot of [0, 1]) {
             const preset = presets[slot];
-            const status = preset.temporary
-                ? ` → ${preset.targetLabel} (temporary${preset.active ? ', active' : ''})`
-                : preset.active ? ' (active)'
-                : preset.name && !preset.available ? ' (disconnected)' : '';
-            const heading = new PopupMenu.PopupMenuItem(
-                `Preset ${slot + 1}: ${preset.label}${status}`,
-                {reactive: false, can_focus: false});
-            heading.label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-            heading.label.add_style_class_name('app-volume-output-label');
-            settings.menu.addMenuItem(heading);
-
-            for (const output of outputs) {
-                const item = new PopupMenu.PopupMenuItem(output.label);
-                item.label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-                item.label.add_style_class_name('app-volume-output-label');
-                item.setOrnament(output.name === preset.name
-                    ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
-                item.connect('activate', () =>
-                    this._onSelectOutputPreset(slot, output.name));
-                settings.menu.addMenuItem(item);
+            const addChoiceGroup = (title, selected, choices, isFallback) => {
+                const addItem = (label, options) => {
+                    const item = new PopupMenu.PopupMenuItem(label, options);
+                    item.label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+                    item.label.add_style_class_name('app-volume-output-label');
+                    settings.menu.addMenuItem(item);
+                    return item;
+                };
+                addItem(title, {reactive: false, can_focus: false});
+                for (const output of choices) {
+                    const item = addItem(output.label);
+                    item.setOrnament(output.name === selected
+                        ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
+                    item.connect('activate', () =>
+                        this._onSelectOutputPreset(slot, output.name, isFallback));
+                }
+                if (!choices.length)
+                    addItem('No eligible outputs connected', {reactive: false, can_focus: false});
+                if (selected) {
+                    const clear = addItem(isFallback ? 'Clear fallback' : 'Clear preset');
+                    clear.connect('activate', () => this._onSelectOutputPreset(slot, '', isFallback));
+                }
+            };
+            const status = preset.name && !preset.preferredAvailable ? ' (disconnected)' : '';
+            addChoiceGroup(`Preset ${slot + 1}: ${preset.label}${status}`, preset.name, outputs, false);
+            if (preset.name) {
+                const fallbackStatus = preset.usingFallback ? ' (in use for switching)'
+                    : preset.fallbackName && !preset.fallbackAvailable ? ' (disconnected)' : '';
+                const choices = outputs.filter(output => !presets.some(entry => entry.name === output.name));
+                addChoiceGroup(`Fallback for preset ${slot + 1}: ${preset.fallbackLabel}${fallbackStatus}`,
+                    preset.fallbackName, choices, true);
             }
-            if (!outputs.length) {
-                settings.menu.addMenuItem(new PopupMenu.PopupMenuItem(
-                    'No outputs connected', {reactive: false, can_focus: false}));
-            }
-            const clear = new PopupMenu.PopupMenuItem('Clear preset');
-            clear.setSensitive(Boolean(preset.name));
-            clear.connect('activate', () => this._onSelectOutputPreset(slot, ''));
-            settings.menu.addMenuItem(clear);
             if (slot === 0)
                 settings.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         }
@@ -365,7 +368,7 @@ class MixerButton extends PanelMenu.Button {
         this._presetLabel.text = activeSlot < 0 ? '–' : String(activeSlot + 1);
         this.accessible_name = activeSlot < 0
             ? 'App Volume Mixer. Right-click to switch output presets.'
-            : `App Volume Mixer. Output ${activeSlot + 1}: ${quickOutputs.presets[activeSlot].targetLabel}. Right-click to switch output.`;
+            : `App Volume Mixer. Output ${activeSlot + 1}: ${quickOutputs.presets[activeSlot].currentLabel}. Right-click to switch output.`;
 
         const addRow = params => this.menu.addMenuItem(new VolumeRow({
             control: this._control,
